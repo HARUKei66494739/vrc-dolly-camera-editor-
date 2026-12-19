@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>ドリーカメラ・エディタ（非公式ツール）</title>
+<style>
+  :root{--bg:#f6f4ef;--card:#fff;--ink:#23272e;--muted:#6b7280;--line:#ddd6c9;--accent:#2563eb}
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Kaku Gothic ProN","Yu Gothic",system-ui,sans-serif;display:flex;flex-direction:column}
+  header{background:var(--card);border-bottom:1px solid var(--line);padding:8px 14px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:14px}
+  header .title{font-weight:700;margin-right:6px}
+  header label{color:var(--muted)}
+  .hgroup{display:flex;align-items:center;gap:8px;padding:4px 10px;border:1px solid var(--line);border-radius:10px;background:#fbfaf7}
+  .hgroup .glabel{font-size:11px;color:var(--muted);font-weight:700;white-space:nowrap}
+  #help-wrap{position:absolute;top:10px;left:10px;z-index:2}
+  #help-toggle{display:block;background:rgba(15,23,42,.82);color:#e2e8f0;border-radius:8px;padding:4px 10px;font-size:12.5px;margin-bottom:6px;cursor:pointer;width:fit-content}
+  #help-wrap #help{position:static}
+  button{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:5px 12px;cursor:pointer;font-size:14px}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.small{font-size:12px;padding:3px 8px;color:var(--muted)}
+  body.simple .adv{display:none !important}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  select,input[type=number]{padding:4px 6px;border:1px solid var(--line);border-radius:6px;font-size:14px}
+  main{flex:1;display:flex;min-height:0}
+  #view{flex:1;position:relative;min-width:0}
+  #view canvas{display:block}
+  #help{position:absolute;top:10px;left:10px;background:rgba(15,23,42,.82);color:#e2e8f0;border-radius:10px;padding:10px 14px;font-size:12.5px;line-height:1.7;pointer-events:none}
+  #help .hrow{display:grid;grid-template-columns:86px 1fr;gap:2px 8px;white-space:nowrap}
+  #help b{color:#7dd3fc}
+  #pip{position:absolute;right:10px;bottom:10px;width:320px;border:1px solid rgba(255,255,255,.35);border-radius:10px;overflow:hidden;background:#000;pointer-events:none}
+  #pip canvas{display:block;width:100%;height:auto}
+  .pip-label{position:absolute;top:0;left:0;background:rgba(15,23,42,.75);color:#e2e8f0;font-size:11px;padding:2px 8px;border-bottom-right-radius:8px;z-index:1}
+  input.invalid{border-color:#dc2626!important;background:#fef2f2}
+  aside{width:330px;background:var(--card);border-left:1px solid var(--line);overflow-y:auto;padding:12px 14px}
+  aside h2{font-size:14px;margin:14px 0 6px;color:var(--muted)}
+  aside h2:first-child{margin-top:0}
+  .field{display:grid;grid-template-columns:110px 76px 1fr;gap:6px;align-items:center;margin:5px 0;font-size:13px}
+  .field label{color:var(--muted)}
+  .field input[type=number]{width:76px}
+  .field input[type=range]{width:100%}
+  .point-row{display:block;width:100%;text-align:left;margin:4px 0;font-size:12.5px;padding:6px 8px}
+  .point-row.selected{border-color:var(--accent);background:#eff6ff}
+  .point-row.anchor{opacity:.55}
+  .row-btns{display:flex;gap:6px}
+  #path-tabs{display:flex;flex-direction:column;gap:4px;margin-bottom:6px;max-height:168px;overflow-y:auto}
+  .path-tab{font-size:13px;padding:5px 10px;text-align:left}
+  .path-tab.active{border-color:var(--accent);background:#eff6ff;font-weight:700}
+  #point-list{max-height:216px;overflow-y:auto}
+  footer{background:var(--card);border-top:1px solid var(--line);padding:7px 14px;font-size:13px;display:flex;gap:10px 18px;flex-wrap:wrap;align-items:center}
+  .timeline{display:flex;align-items:center;gap:10px;width:100%}
+  .tl-main{flex:1;display:flex;flex-direction:column;gap:3px}
+  #seg-bands{display:flex;height:17px;border-radius:4px;overflow:hidden;background:#e5e7eb}
+  .seg-band{background:#93c5fd;border-right:1px solid #fff;display:flex;align-items:center;justify-content:center;font-size:10.5px;color:#1e3a5f;overflow:hidden;white-space:nowrap;min-width:0}
+  .seg-band:nth-child(even){background:#38bdf8}
+  .seg-band.current{background:#f59e0b;color:#fff;font-weight:700}
+  #time-slider{width:100%}
+  #status{color:var(--ink)}
+  .status-warn{display:block;white-space:pre-line;width:fit-content;background:#000;color:#f87171;font-weight:700;padding:3px 12px;border-radius:6px;margin-top:5px}
+  .note{color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+  <span class="title">ドリーカメラ・エディタ</span>
+  <div class="hgroup">
+    <span class="glabel">表示モード</span>
+    <select id="sel-display-mode">
+      <option value="simple">シンプル</option>
+      <option value="normal">通常</option>
+    </select>
+  </div>
+  <div class="hgroup">
+    <span class="glabel">作る</span>
+    <select id="sel-template">
+      <option value="">テンプレートから作る…</option>
+    </select>
+    <label class="adv"><input type="checkbox" id="chk-template-new"> 新規パスで追加</label>
+    <button id="btn-random" title="1パスをランダム生成（Fitted/四乗緩急前提、3〜6秒）">🎲 ランダム生成</button>
+  </div>
+  <div class="hgroup adv">
+    <span class="glabel">VRChat側設定</span>
+    <label>補間タイプ
+      <select id="sel-pathtype">
+        <option value="Linear">直線（Linear）</option>
+        <option value="Loose">滑らか・点を通る（Loose）</option>
+        <option value="Fitted">滑らか・点に近づく（Fitted）</option>
+      </select>
+    </label>
+    <label>モーション
+      <select id="sel-motion">
+        <option value="Time">時間ベース（Time）</option>
+        <option value="Speed">速度ベース（Speed）</option>
+      </select>
+    </label>
+    <label>イージング
+      <select id="sel-easing"></select>
+    </label>
+    <label>ループ
+      <select id="sel-loop">
+        <option value="None">なし</option>
+        <option value="Repeat">繰り返す（Repeat）</option>
+        <option value="Reverse">巻き戻す（Reverse）</option>
+        <option value="Revolve">繰り返す・補間あり（Revolve）</option>
+      </select>
+    </label>
+    <label>カメラの向き
+      <select id="sel-orientation">
+        <option value="Landscape">横（Landscape）</option>
+        <option value="Portrait">縦（Portrait）</option>
+      </select>
+    </label>
+  </div>
+  <div class="hgroup">
+    <span class="glabel">アバター</span>
+    <label>アバター
+      <select id="sel-avatar"><option value="">カスタム</option></select>
+    </label>
+    <label>身長 <input id="in-height" type="number" step="0.01" min="0.5" max="2.5" style="width:72px"> m</label>
+    <label class="adv">頭身 <input id="in-head-ratio" type="number" step="0.1" min="3" max="8" style="width:56px"></label>
+  </div>
+  <div class="hgroup">
+    <span class="glabel">ポーズ</span>
+    <label>
+      <select id="sel-pose">
+        <option value="standing">直立</option>
+        <option value="sitting">座り</option>
+        <option value="waving">手を振る</option>
+        <option value="kneeling">跪く</option>
+        <option value="lying">寝そべり</option>
+        <option value="tpose">Tポーズ</option>
+        <option value="gymsitting">体育座り</option>
+        <option value="sidesitting">横座り</option>
+        <option value="gravure">グラビア</option>
+        <option value="floating">空中浮遊</option>
+        <option value="custom">自由ポーズ</option>
+      </select>
+    </label>
+    <label class="adv"><input type="checkbox" id="chk-joints"> 関節を表示（ドラッグで自由ポーズ）</label>
+  </div>
+  <div class="hgroup adv">
+    <span class="glabel">表示</span>
+    <label class="adv"><input type="checkbox" id="chk-pip" checked> カメラプレビュー</label>
+    <label class="adv"><input type="checkbox" id="chk-multicam"> マルチカム同時再生</label>
+  </div>
+  <div class="hgroup">
+    <span class="glabel">ファイル</span>
+    <button id="btn-undo" title="Ctrl+Z">↩ 元に戻す</button>
+    <button id="btn-redo" title="Ctrl+Shift+Z / Ctrl+Y">↪ やり直し</button>
+    <button id="btn-export" class="primary">JSON書き出し</button>
+    <button id="btn-proj-save" class="small adv">プロジェクト保存</button>
+    <button id="btn-reset" class="small adv" title="全パスを消して初期状態に戻します（元に戻す可）">全パス初期化</button>
+    <button id="btn-proj-load" class="small adv">プロジェクト読込</button>
+    <input type="file" id="file-proj" accept=".json,application/json" style="display:none">
+    <button id="btn-import" class="small adv">VRChat用JSON読み込み</button>
+    <input type="file" id="file-import" accept=".json,application/json" style="display:none">
+  </div>
+</header>
+<main>
+  <div id="view">
+    <div id="help-wrap">
+      <label id="help-toggle"><input type="checkbox" id="chk-help" checked> 操作方法を表示</label>
+      <div id="help">
+        <div class="hrow"><b>視点移動</b><span>ドラッグ：回転／ホイール：ズーム<br>右ドラッグ：見回す<br>右クリック＋WASD：前後左右（Q/E：上下、Shift：加速）</span></div>
+        <div class="hrow"><b>ポイント移動</b><span>ポイントをドラッグ<br>（画面の上下・左右に動く）</span></div>
+        <div class="hrow"><b>前後の移動</b><span>Shift＋ポイントをドラッグ<br>（地面に沿って動く）</span></div>
+        <div class="hrow"><b>高さだけ変更</b><span>Alt＋ポイントをドラッグ</span></div>
+        <div class="hrow"><b>ポイント回転</b><span>選択中ポイントの輪をドラッグ<br>（赤=ピッチ 緑=ヨー 青=ロール）</span></div>
+        <div class="hrow adv"><b>数値編集</b><span>右のパネルで書き換える</span></div>
+        <div class="hrow"><b>書き出し</b><span>「JSON書き出し」ボタン</span></div>
+        <div class="hrow"><b>元に戻す</b><span>Ctrl+Z（やり直しはCtrl+Shift+Z）</span></div>
+      </div>
+    </div>
+  </div>
+  <aside class="adv">
+    <h2>全体の調整</h2>
+    <div class="field">
+      <label>全体を上下 (m)</label>
+      <input id="in-shift" type="number" step="0.05" value="0">
+      <button id="btn-shift">適用</button>
+    </div>
+    <div class="field">
+      <label>上下の対象</label>
+      <select id="sel-shift-scope" style="grid-column:2/4;width:100%">
+        <option value="active">選択中パス</option>
+        <option value="all">全パス</option>
+      </select>
+    </div>
+    <label><input type="checkbox" id="chk-height-link" checked> 身長に連動して全体を上下</label>
+    <h2>パス</h2>
+    <div id="path-tabs"></div>
+    <div class="field">
+      <label>選択中パスの基準</label>
+      <select id="sel-path-kind" style="grid-column:2/4;width:100%">
+        <option value="local">アバター基準（Local）</option>
+        <option value="world">ワールド基準（World）</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>ダミー位置 X / Z (m)</label>
+      <input id="in-dummy-x" type="number" step="0.1" style="width:64px">
+      <input id="in-dummy-z" type="number" step="0.1" style="width:64px">
+    </div>
+    <div class="row-btns">
+      <button id="btn-path-add">＋ 追加</button>
+      <button id="btn-path-dup">複製</button>
+      <button id="btn-path-del">削除</button>
+    </div>
+    <h2>ポイント一覧</h2>
+    <div class="row-btns">
+      <button id="btn-add">＋ 追加</button>
+      <button id="btn-del">削除</button>
+    </div>
+    <div id="point-list"></div>
+    <h2 id="selected-label">ポイント</h2>
+    <div id="prop-fields"></div>
+  </aside>
+</main>
+<footer>
+  <div class="timeline">
+    <button id="btn-play">▶ 再生</button>
+    <div class="tl-main">
+      <div id="seg-bands"></div>
+      <input id="time-slider" type="range" min="0" max="0" step="0.01" value="0">
+    </div>
+    <span id="time-label">0.0 / 0.0 秒</span>
+  </div>
+  <span id="total-time"></span>
+  <span id="status"></span>
+  <span class="note">補間タイプ・モーション・イージング・カメラの向きはプレビューの想定です（JSONには含まれません。VRChat側で同じ設定にしてください）。プレビューは近似です。非公式ツールです。VRChat公式とは関係ありません。最終更新: 2026-12-19。このツールはAIと共に作り上げました。</span>
+</footer>
+<script src="dist/app.js"></script>
+</body>
+</html>
