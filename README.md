@@ -32,6 +32,8 @@ VRChatのCamera Dolly（ドリーカメラ）用カメラワークを、ブラ�
 
 ## 利用条件
 
+- 本ツールはThree.js（MIT License）を使用しています。詳細は [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) を見てください
+
 - 無料で利用できます
 - 再配布・商用利用は不可です
 - 本ツールで作成したカメラワークや映像の利用は自由です（アバターやワールドの権利は各自でご確認ください）
